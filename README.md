@@ -4,7 +4,7 @@
 
 # Run and deploy your website on Render
 
-View your app in AI Studio: https://nirnayabackend-bqln.onrender.com/
+View your app online: https://nirnayabackend-bqln.onrender.com/
 
 ## Run Locally
 
