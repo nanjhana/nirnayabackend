@@ -119,9 +119,16 @@ export const TopHeader: React.FC = () => {
 
         {/* Right: Language, Notifications, User */}
         <div className="flex items-center gap-2 shrink-0">
-          <div className="relative">
+          <div
+            className="relative"
+            onMouseLeave={() => setLangMenuOpen(false)}
+          >
             <button
-              onClick={() => setLangMenuOpen(!langMenuOpen)}
+              onClick={() => {
+                setLangMenuOpen((prev) => !prev);
+                setNotificationOpen(false);
+                setUserMenuOpen(false);
+              }}
               className="h-8 px-2.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
             >
               <Globe className="w-3.5 h-3.5 text-slate-400" />
@@ -130,31 +137,40 @@ export const TopHeader: React.FC = () => {
             </button>
 
             {langMenuOpen && (
-              <div className="absolute right-0 mt-1.5 w-36 bg-white rounded-lg shadow-lg py-1 border border-slate-200 z-50 text-xs">
-                {languages.map((l) => (
-                  <button
-                    key={l.code}
-                    onClick={() => {
-                      setLanguage(l.code);
-                      setLangMenuOpen(false);
-                    }}
-                    className={`w-full text-left px-3 py-1.5 font-medium transition-colors flex items-center justify-between cursor-pointer ${
-                      language === l.code
-                        ? 'bg-[#073F35]/5 text-[#073F35] font-semibold'
-                        : 'text-slate-600 hover:bg-slate-50'
-                    }`}
-                  >
-                    <span>{l.label}</span>
-                    {language === l.code && <span className="w-1.5 h-1.5 rounded-full bg-[#073F35]" />}
-                  </button>
-                ))}
+              <div className="absolute right-0 top-full pt-1.5 z-50">
+                <div className="w-36 bg-white rounded-lg shadow-lg py-1 border border-slate-200 text-xs">
+                  {languages.map((l) => (
+                    <button
+                      key={l.code}
+                      onClick={() => {
+                        setLanguage(l.code);
+                        setLangMenuOpen(false);
+                      }}
+                      className={`w-full text-left px-3 py-1.5 font-medium transition-colors flex items-center justify-between cursor-pointer ${
+                        language === l.code
+                          ? 'bg-[#073F35]/5 text-[#073F35] font-semibold'
+                          : 'text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      <span>{l.label}</span>
+                      {language === l.code && <span className="w-1.5 h-1.5 rounded-full bg-[#073F35]" />}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
           </div>
 
-          <div className="relative">
+          <div
+            className="relative"
+            onMouseLeave={() => setNotificationOpen(false)}
+          >
             <button
-              onClick={() => setNotificationOpen(!notificationOpen)}
+              onClick={() => {
+                setNotificationOpen((prev) => !prev);
+                setLangMenuOpen(false);
+                setUserMenuOpen(false);
+              }}
               className="h-8 w-8 rounded-md text-slate-500 hover:text-slate-800 hover:bg-slate-100 flex items-center justify-center relative transition-colors cursor-pointer"
               aria-label="Notifications"
             >
@@ -165,49 +181,58 @@ export const TopHeader: React.FC = () => {
             </button>
 
             {notificationOpen && (
-              <div className="absolute right-0 mt-1.5 w-80 bg-white rounded-xl shadow-xl p-3 border border-slate-200 z-50 text-xs">
-                <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-100">
-                  <span className="font-semibold text-slate-800">Alerts & Actions</span>
-                  <span className="text-[10px] text-slate-500">
-                    {actionItems.filter((i) => !i.completed).length} pending
-                  </span>
+              <div className="absolute right-0 top-full pt-1.5 z-50">
+                <div className="w-80 bg-white rounded-xl shadow-xl p-3 border border-slate-200 text-xs">
+                  <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-100">
+                    <span className="font-semibold text-slate-800">Alerts & Actions</span>
+                    <span className="text-[10px] text-slate-500">
+                      {actionItems.filter((i) => !i.completed).length} pending
+                    </span>
+                  </div>
+                  <div className="space-y-1.5 max-h-56 overflow-y-auto">
+                    {actionItems.slice(0, 3).map((item) => (
+                      <div
+                        key={item.id}
+                        onClick={() => {
+                          setCurrentTab('actions');
+                          setNotificationOpen(false);
+                        }}
+                        className="p-2 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer border border-transparent hover:border-slate-100"
+                      >
+                        <p className="font-medium text-slate-800 line-clamp-1">
+                          {language === 'hi' ? item.titleHi : language === 'kn' ? item.titleKn : item.title}
+                        </p>
+                        <span className="text-[10px] text-[#F18D78] font-medium">{item.priority}</span>
+                      </div>
+                    ))}
+                    {actionItems.length === 0 && (
+                      <p className="text-slate-400 py-3 text-center">No active alerts for this seller.</p>
+                    )}
+                  </div>
+                  <button
+                    onClick={() => {
+                      setCurrentTab('actions');
+                      setNotificationOpen(false);
+                    }}
+                    className="w-full mt-2 pt-2 border-t border-slate-100 text-center font-medium text-[#073F35] hover:underline cursor-pointer"
+                  >
+                    Go to Action Center →
+                  </button>
                 </div>
-                <div className="space-y-1.5 max-h-56 overflow-y-auto">
-                  {actionItems.slice(0, 3).map((item) => (
-                    <div
-                      key={item.id}
-                      onClick={() => {
-                        setCurrentTab('actions');
-                        setNotificationOpen(false);
-                      }}
-                      className="p-2 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer border border-transparent hover:border-slate-100"
-                    >
-                      <p className="font-medium text-slate-800 line-clamp-1">
-                        {language === 'hi' ? item.titleHi : language === 'kn' ? item.titleKn : item.title}
-                      </p>
-                      <span className="text-[10px] text-[#F18D78] font-medium">{item.priority}</span>
-                    </div>
-                  ))}
-                  {actionItems.length === 0 && (
-                    <p className="text-slate-400 py-3 text-center">No active alerts for this seller.</p>
-                  )}
-                </div>
-                <button
-                  onClick={() => {
-                    setCurrentTab('actions');
-                    setNotificationOpen(false);
-                  }}
-                  className="w-full mt-2 pt-2 border-t border-slate-100 text-center font-medium text-[#073F35] hover:underline cursor-pointer"
-                >
-                  Go to Action Center →
-                </button>
               </div>
             )}
           </div>
 
-          <div className="relative">
+          <div
+            className="relative"
+            onMouseLeave={() => setUserMenuOpen(false)}
+          >
             <button
-              onClick={() => setUserMenuOpen(!userMenuOpen)}
+              onClick={() => {
+                setUserMenuOpen((prev) => !prev);
+                setLangMenuOpen(false);
+                setNotificationOpen(false);
+              }}
               className="h-8 pl-1.5 pr-2 rounded-md hover:bg-slate-100 flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
             >
               <div className="w-5 h-5 rounded bg-[#073F35] text-white font-bold flex items-center justify-center text-[10px]">
@@ -218,45 +243,47 @@ export const TopHeader: React.FC = () => {
             </button>
 
             {userMenuOpen && (
-              <div className="absolute right-0 mt-1.5 w-56 bg-white rounded-lg shadow-lg py-1 border border-slate-200 z-50 text-xs">
-                <div className="px-3 py-2 border-b border-slate-100">
-                  <p className="font-semibold text-slate-900 truncate">{user.name}</p>
-                  <p className="text-[11px] text-slate-500 truncate">{user.businessName}</p>
-                  <p className="text-[10px] text-slate-400 truncate">{user.email}</p>
+              <div className="absolute right-0 top-full pt-1.5 z-50">
+                <div className="w-56 bg-white rounded-lg shadow-lg py-1 border border-slate-200 text-xs">
+                  <div className="px-3 py-2 border-b border-slate-100">
+                    <p className="font-semibold text-slate-900 truncate">{user.name}</p>
+                    <p className="text-[11px] text-slate-500 truncate">{user.businessName}</p>
+                    <p className="text-[10px] text-slate-400 truncate">{user.email}</p>
+                  </div>
+
+                  <button
+                    onClick={() => {
+                      setUserMenuOpen(false);
+                      loginDemo(isAngel ? 'apex' : 'angel').catch(() => {});
+                    }}
+                    className="w-full text-left px-3 py-2 text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer font-medium"
+                  >
+                    <Users className="w-3.5 h-3.5 text-[#28B99B]" />
+                    <span>{isAngel ? 'Switch to Seller 2 (Apex)' : "Switch to Seller 1 (Angel's)"}</span>
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      setCurrentTab('settings');
+                      setUserMenuOpen(false);
+                    }}
+                    className="w-full text-left px-3 py-2 text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer font-medium"
+                  >
+                    <Settings className="w-3.5 h-3.5 text-slate-400" />
+                    <span>{t.reportsSettings.title}</span>
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      setUserMenuOpen(false);
+                      setShowLogoutConfirm(true);
+                    }}
+                    className="w-full text-left px-3 py-2 text-[#F18D78] hover:bg-slate-50 flex items-center gap-2 border-t border-slate-100 cursor-pointer font-medium"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    <span>{t.auth.logout}</span>
+                  </button>
                 </div>
-
-                <button
-                  onClick={() => {
-                    setUserMenuOpen(false);
-                    loginDemo(isAngel ? 'apex' : 'angel').catch(() => {});
-                  }}
-                  className="w-full text-left px-3 py-2 text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer font-medium"
-                >
-                  <Users className="w-3.5 h-3.5 text-[#28B99B]" />
-                  <span>{isAngel ? 'Switch to Seller 2 (Apex)' : "Switch to Seller 1 (Angel's)"}</span>
-                </button>
-
-                <button
-                  onClick={() => {
-                    setCurrentTab('settings');
-                    setUserMenuOpen(false);
-                  }}
-                  className="w-full text-left px-3 py-2 text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer font-medium"
-                >
-                  <Settings className="w-3.5 h-3.5 text-slate-400" />
-                  <span>{t.reportsSettings.title}</span>
-                </button>
-
-                <button
-                  onClick={() => {
-                    setUserMenuOpen(false);
-                    setShowLogoutConfirm(true);
-                  }}
-                  className="w-full text-left px-3 py-2 text-[#F18D78] hover:bg-slate-50 flex items-center gap-2 border-t border-slate-100 cursor-pointer font-medium"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                  <span>{t.auth.logout}</span>
-                </button>
               </div>
             )}
           </div>

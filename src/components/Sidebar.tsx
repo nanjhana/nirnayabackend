@@ -171,7 +171,7 @@ export const Sidebar: React.FC = () => {
   ];
 
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
-    businessIntelligence: true,
+    businessIntelligence: false,
     predictiveAnalytics: false,
     aiDecisionSupport: false,
     management: false,
@@ -186,16 +186,29 @@ export const Sidebar: React.FC = () => {
       setOpenSections((prev) =>
         prev[activeSection.sectionKey]
           ? prev
-          : { ...prev, [activeSection.sectionKey]: true }
+          : {
+              businessIntelligence: false,
+              predictiveAnalytics: false,
+              aiDecisionSupport: false,
+              management: false,
+              [activeSection.sectionKey]: true,
+            }
       );
     }
   }, [currentTab]);
 
   const toggleSection = (sectionKey: string) => {
-    setOpenSections((prev) => ({
-      ...prev,
-      [sectionKey]: !prev[sectionKey],
-    }));
+    setOpenSections((prev) =>
+      prev[sectionKey]
+        ? { ...prev, [sectionKey]: false }
+        : {
+            businessIntelligence: false,
+            predictiveAnalytics: false,
+            aiDecisionSupport: false,
+            management: false,
+            [sectionKey]: true,
+          }
+    );
   };
 
   const handleNavClick = (tabId: NavigationTab) => {
