@@ -35,7 +35,7 @@ const initialUserProfile: UserProfile = {
     maxDiscount: 25,
     minMarginFloor: 15,
     maxAutoPOSpend: 50000,
-    whatsappAlerts: true,
+    emailAlerts: true,
     dailyEmailDigest: true,
     lowStockGuardrail: true,
   },
@@ -45,6 +45,11 @@ const initialUserProfile: UserProfile = {
     crossChannelAnalytics: true,
     deduplicateRecommendations: true,
     maxRecommendationsPerBucket: 3,
+  },
+  emailPreferences: {
+    orderConfirmations: true,
+    stockAndDemandAlerts: true,
+    pricingAlerts: true,
   },
 };
 

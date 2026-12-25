@@ -229,7 +229,7 @@ export const ReturnReasonsView: React.FC = () => {
                     <p className="text-slate-700 leading-relaxed">
                       {skuItem.profit < 0
                         ? 'Reduce discount depth in What-If Simulator so unit margin absorbs two-way courier costs.'
-                        : 'Update product listing images/measurements and enable COD WhatsApp verification.'}
+                        : 'Update product listing images/measurements and enable COD email confirmation.'}
                     </p>
                   </div>
                 </div>

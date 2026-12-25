@@ -51,7 +51,7 @@ export interface Product {
 
 export type OrderStatus =
   | 'Pending Verification'
-  | 'Verified via WhatsApp OTP'
+  | 'Verified via Email'
   | 'Ready to Pack'
   | 'Dispatched'
   | 'Delivered'
@@ -169,6 +169,12 @@ export interface PrivacySettings {
   maxRecommendationsPerBucket: number;
 }
 
+export interface EmailPreferences {
+  orderConfirmations: boolean;
+  stockAndDemandAlerts: boolean;
+  pricingAlerts: boolean;
+}
+
 export interface UserProfile {
   id?: string;
   name: string;
@@ -183,11 +189,12 @@ export interface UserProfile {
     maxDiscount: number;
     minMarginFloor: number;
     maxAutoPOSpend: number;
-    whatsappAlerts: boolean;
+    emailAlerts: boolean;
     dailyEmailDigest: boolean;
     lowStockGuardrail: boolean;
   };
   privacySettings?: PrivacySettings;
+  emailPreferences?: EmailPreferences;
 }
 
 export interface ToastNotification {

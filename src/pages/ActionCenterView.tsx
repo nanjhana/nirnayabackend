@@ -1,11 +1,16 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { CheckCircle2, RefreshCw } from 'lucide-react';
+import { CheckCircle2, RefreshCw, Mail, Send, X } from 'lucide-react';
+import { ApiError, sendEmailNotification } from '../lib/api';
+import type { ActionItem } from '../types';
 
 export const ActionCenterView: React.FC = () => {
-  const { actionItems, toggleActionCompleted, refreshActions, language, t, addToast } = useApp();
+  const { user, actionItems, toggleActionCompleted, refreshActions, language, t, addToast } = useApp();
   const [filter, setFilter] = useState<'all' | 'urgent' | 'important' | 'normal' | 'done'>('all');
   const [refreshing, setRefreshing] = useState(false);
+  const [emailActionItem, setEmailActionItem] = useState<ActionItem | null>(null);
+  const [recipientEmail, setRecipientEmail] = useState('');
+  const [sendingEmail, setSendingEmail] = useState(false);
 
   const urgentCount = actionItems.filter((i) => !i.completed && i.priority === 'urgent').length;
   const importantCount = actionItems.filter(
@@ -31,6 +36,66 @@ export const ActionCenterView: React.FC = () => {
       addToast(err instanceof Error ? err.message : 'Failed to refresh actions.', 'error');
     } finally {
       setRefreshing(false);
+    }
+  };
+
+  const openEmailAlertModal = (item: ActionItem) => {
+    setEmailActionItem(item);
+    setRecipientEmail(user.email || '');
+  };
+
+  const handleSendActionEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!emailActionItem) return;
+    const trimmedEmail = recipientEmail.trim();
+    if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmedEmail)) {
+      addToast('Please enter a valid recipient email address.', 'warning');
+      return;
+    }
+
+    const title =
+      language === 'hi'
+        ? emailActionItem.titleHi
+        : language === 'kn'
+        ? emailActionItem.titleKn
+        : emailActionItem.title;
+    const description =
+      language === 'hi'
+        ? emailActionItem.descriptionHi
+        : language === 'kn'
+        ? emailActionItem.descriptionKn
+        : emailActionItem.description;
+    const reason =
+      language === 'hi'
+        ? emailActionItem.reasonHi
+        : language === 'kn'
+        ? emailActionItem.reasonKn
+        : emailActionItem.reason;
+    const benefit =
+      language === 'hi'
+        ? emailActionItem.expectedBenefitHi
+        : language === 'kn'
+        ? emailActionItem.expectedBenefitKn
+        : emailActionItem.expectedBenefit;
+
+    setSendingEmail(true);
+    try {
+      await sendEmailNotification({
+        to: trimmedEmail,
+        subject: `[${emailActionItem.priority.toUpperCase()}] ${title}`,
+        heading: title,
+        message: `${description}\n\nSKU: ${emailActionItem.relatedSku} (${emailActionItem.relatedProductName})\nWhy this matters: ${reason}\nExpected gain: ${benefit}`,
+      });
+      addToast(`Email notification sent to ${trimmedEmail}!`, 'success');
+      setEmailActionItem(null);
+      setRecipientEmail('');
+    } catch (err) {
+      addToast(
+        err instanceof ApiError ? err.message : 'Failed to send email notification.',
+        'error'
+      );
+    } finally {
+      setSendingEmail(false);
     }
   };
 
@@ -272,6 +337,15 @@ export const ActionCenterView: React.FC = () => {
                     >
                       {item.completed ? 'Undo Completion' : t.actionCenter.markDone}
                     </button>
+
+                    <button
+                      onClick={() => openEmailAlertModal(item)}
+                      type="button"
+                      className="w-full py-1.5 px-3 border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                    >
+                      <Mail className="w-3.5 h-3.5 text-[#28B99B]" />
+                      <span>Email Notification</span>
+                    </button>
                   </div>
                 </div>
               </div>
@@ -279,6 +353,74 @@ export const ActionCenterView: React.FC = () => {
           })
         )}
       </div>
+      {/* Email Notification Modal */}
+      {emailActionItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+          <div className="bg-white max-w-md w-full p-5 shadow-xl border border-slate-200 space-y-4 text-slate-900">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <Mail className="w-4 h-4 text-[#073F35]" />
+                <h3 className="text-sm font-bold">Send Email Notification</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!sendingEmail) setEmailActionItem(null);
+                }}
+                className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
+                aria-label="Close modal"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-3 bg-[#F8F7F2] border border-slate-200 text-xs space-y-1">
+              <p className="font-semibold text-slate-900">{emailActionItem.title}</p>
+              <p className="text-[11px] font-mono text-slate-500">
+                SKU: {emailActionItem.relatedSku} · Priority: {emailActionItem.priority.toUpperCase()}
+              </p>
+            </div>
+
+            <form onSubmit={handleSendActionEmail} className="space-y-3 text-xs">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  Recipient Email Address
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={recipientEmail}
+                  onChange={(e) => setRecipientEmail(e.target.value)}
+                  placeholder="team@example.com"
+                  className="w-full px-3 py-2 border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-[#073F35]"
+                />
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Sends this alert summary and recommended action via Resend.
+                </p>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  disabled={sendingEmail}
+                  onClick={() => setEmailActionItem(null)}
+                  className="px-3 py-1.5 text-slate-600 hover:bg-slate-100 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={sendingEmail}
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-[#073F35] hover:bg-[#0B5145] disabled:opacity-60 text-white font-semibold cursor-pointer"
+                >
+                  <Send className="w-3.5 h-3.5 text-[#28B99B]" />
+                  <span>{sendingEmail ? 'Sending...' : 'Send Notification'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

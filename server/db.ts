@@ -98,9 +98,14 @@ function buildSeedStore(): StoreSchema {
           maxDiscount: 25,
           minMarginFloor: 18.5,
           maxAutoPOSpend: 50000,
-          whatsappAlerts: true,
+          emailAlerts: true,
           dailyEmailDigest: true,
           lowStockGuardrail: true,
+        },
+        emailPreferences: {
+          orderConfirmations: true,
+          stockAndDemandAlerts: true,
+          pricingAlerts: true,
         },
       },
     },
@@ -123,9 +128,14 @@ function buildSeedStore(): StoreSchema {
           maxDiscount: 20,
           minMarginFloor: 22.0,
           maxAutoPOSpend: 75000,
-          whatsappAlerts: true,
+          emailAlerts: true,
           dailyEmailDigest: true,
           lowStockGuardrail: true,
+        },
+        emailPreferences: {
+          orderConfirmations: true,
+          stockAndDemandAlerts: true,
+          pricingAlerts: true,
         },
       },
     },
@@ -1126,7 +1136,28 @@ function ensureStoreLoaded(): StoreSchema {
     if (fs.existsSync(candidateFile)) {
       try {
         const raw = fs.readFileSync(candidateFile, 'utf8');
-        storeCache = JSON.parse(raw) as StoreSchema;
+        const parsed = JSON.parse(raw) as StoreSchema;
+        // Normalize legacy WhatsApp fields/statuses to Email on load
+        for (const seller of parsed.sellers || []) {
+          const g = seller.profile?.guardrails as Record<string, unknown> | undefined;
+          if (g && g.emailAlerts === undefined) {
+            g.emailAlerts = Boolean(g.whatsappAlerts ?? true);
+            delete g.whatsappAlerts;
+          }
+          if (seller.profile && !seller.profile.emailPreferences) {
+            seller.profile.emailPreferences = {
+              orderConfirmations: true,
+              stockAndDemandAlerts: true,
+              pricingAlerts: true,
+            };
+          }
+        }
+        for (const order of parsed.orders || []) {
+          if ((order.status as string) === 'Verified via WhatsApp OTP') {
+            order.status = 'Verified via Email';
+          }
+        }
+        storeCache = parsed;
         return storeCache;
       } catch {
         // fall through to re-seed if corrupted
@@ -1206,9 +1237,14 @@ export async function createSellerAccount(params: {
         maxDiscount: 25,
         minMarginFloor: 15,
         maxAutoPOSpend: 50000,
-        whatsappAlerts: true,
+        emailAlerts: true,
         dailyEmailDigest: true,
         lowStockGuardrail: true,
+      },
+      emailPreferences: {
+        orderConfirmations: true,
+        stockAndDemandAlerts: true,
+        pricingAlerts: true,
       },
     },
   };
@@ -1241,6 +1277,12 @@ export async function updateSellerProfile(
       maxRecommendationsPerBucket:
         seller.profile.privacySettings?.maxRecommendationsPerBucket ?? 3,
       ...(updates.privacySettings || {}),
+    },
+    emailPreferences: {
+      orderConfirmations: seller.profile.emailPreferences?.orderConfirmations ?? true,
+      stockAndDemandAlerts: seller.profile.emailPreferences?.stockAndDemandAlerts ?? true,
+      pricingAlerts: seller.profile.emailPreferences?.pricingAlerts ?? true,
+      ...(updates.emailPreferences || {}),
     },
   };
   await saveStore();
@@ -1672,9 +1714,9 @@ export async function regenerateSellerActions(sellerId: string): Promise<ActionI
       description: `Flagged by Mahalanobis + Boosted Ensemble screening for elevated RTO freight exposure.`,
       descriptionHi: `असत्यापित COD आर्डर में दोहरा कूरियर खर्च होने का खतरा है।`,
       descriptionKn: `ಪರಿಶೀಲಿಸದ COD ಆರ್ಡರ್‌ಗಳಲ್ಲಿ ಹೆಚ್ಚಿನ ಕೊರಿಯರ್ ನಷ್ಟದ ಅಪಾಯವಿದೆ.`,
-      reason: 'WhatsApp OTP confirmation stops fake/impulse COD returns.',
-      reasonHi: 'WhatsApp OTP पुष्टि से फर्जी COD आर्डर रुकते हैं।',
-      reasonKn: 'WhatsApp OTP ದೃಢೀಕರಣವು ನಕಲಿ COD ಆರ್ಡರ್‌ಗಳನ್ನು ತಡೆಯುತ್ತದೆ.',
+      reason: 'Email order confirmation stops fake/impulse COD returns.',
+      reasonHi: 'ईमेल पुष्टि से फर्जी COD आर्डर रुकते हैं।',
+      reasonKn: 'ಇಮೇಲ್ ದೃಢೀಕರಣವು ನಕಲಿ COD ಆರ್ಡರ್‌ಗಳನ್ನು ತಡೆಯುತ್ತದೆ.',
       relatedSku: pendingCodHighRisk[0].sku,
       relatedProductName: pendingCodHighRisk[0].productName,
       priority: 'important',
@@ -1865,7 +1907,7 @@ export function computeSellerAnalytics(
     'Courier Delivery Delay': {
       hi: 'डिलीवरी में जरूरत से ज्यादा देरी',
       kn: 'ಡೆಲಿವರಿ ವಿಪರೀತ ತಡವಾಗಿದೆ',
-      action: 'Enable WhatsApp OTP confirmation & prioritize express air courier for Tier-3 hubs',
+      action: 'Enable email order confirmation & prioritize express air courier for Tier-3 hubs',
     },
   };
 

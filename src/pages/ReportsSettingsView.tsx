@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
-import { FileText, Download, Check, Building, ShieldAlert, ShieldCheck, Info } from 'lucide-react';
+import { FileText, Download, Check, Building, ShieldAlert, ShieldCheck, Info, Mail, Send } from 'lucide-react';
+import { ApiError, sendEmailNotification } from '../lib/api';
 
 function csvEscape(val: string | number): string {
   const s = String(val ?? '');
@@ -45,6 +46,17 @@ export const ReportsSettingsView: React.FC = () => {
   const [maxRecommendationsPerBucket, setMaxRecommendationsPerBucket] = useState(
     user.privacySettings?.maxRecommendationsPerBucket ?? 3
   );
+  const [orderConfirmations, setOrderConfirmations] = useState(
+    user.emailPreferences?.orderConfirmations ?? true
+  );
+  const [stockAndDemandAlerts, setStockAndDemandAlerts] = useState(
+    user.emailPreferences?.stockAndDemandAlerts ?? true
+  );
+  const [pricingAlerts, setPricingAlerts] = useState(
+    user.emailPreferences?.pricingAlerts ?? true
+  );
+  const [testEmailAddress, setTestEmailAddress] = useState(user.email || '');
+  const [sendingTestEmail, setSendingTestEmail] = useState(false);
   const [saving, setSaving] = useState(false);
 
   // Sync local form fields whenever active seller changes
@@ -60,6 +72,10 @@ export const ReportsSettingsView: React.FC = () => {
     setCrossChannelAnalytics(user.privacySettings?.crossChannelAnalytics ?? true);
     setDeduplicateRecommendations(user.privacySettings?.deduplicateRecommendations ?? true);
     setMaxRecommendationsPerBucket(user.privacySettings?.maxRecommendationsPerBucket ?? 3);
+    setOrderConfirmations(user.emailPreferences?.orderConfirmations ?? true);
+    setStockAndDemandAlerts(user.emailPreferences?.stockAndDemandAlerts ?? true);
+    setPricingAlerts(user.emailPreferences?.pricingAlerts ?? true);
+    setTestEmailAddress(user.email || '');
   }, [user]);
 
   const handleSave = async (e: React.FormEvent) => {
@@ -80,6 +96,11 @@ export const ReportsSettingsView: React.FC = () => {
           deduplicateRecommendations,
           maxRecommendationsPerBucket,
         },
+        emailPreferences: {
+          orderConfirmations,
+          stockAndDemandAlerts,
+          pricingAlerts,
+        },
       });
       triggerConfetti();
       addToast(t.reportsSettings.saveSuccess, 'success');
@@ -87,6 +108,31 @@ export const ReportsSettingsView: React.FC = () => {
       addToast(err instanceof Error ? err.message : 'Failed to save profile.', 'error');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleSendTestNotification = async () => {
+    const trimmed = testEmailAddress.trim();
+    if (!trimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmed)) {
+      addToast('Please enter a valid recipient email address.', 'warning');
+      return;
+    }
+    setSendingTestEmail(true);
+    try {
+      await sendEmailNotification({
+        to: trimmed,
+        subject: `NirnayaAI Email Alert Test — ${user.businessName}`,
+        heading: 'Email Notifications Are Active',
+        message: `Hello ${user.name},\n\nThis is a test notification from NirnayaAI for ${user.businessName}.\n\nActive preferences:\n• Order Confirmations: ${orderConfirmations ? 'Enabled' : 'Disabled'}\n• Stock & Demand Alerts: ${stockAndDemandAlerts ? 'Enabled' : 'Disabled'}\n• Pricing Alerts: ${pricingAlerts ? 'Enabled' : 'Disabled'}`,
+      });
+      addToast(`Test email notification sent to ${trimmed}!`, 'success');
+    } catch (err) {
+      addToast(
+        err instanceof ApiError ? err.message : 'Failed to send test email notification.',
+        'error'
+      );
+    } finally {
+      setSendingTestEmail(false);
     }
   };
 
@@ -446,6 +492,87 @@ Generated dynamically from live seller records.`;
                 <option value={4}>4 items max</option>
               </select>
             </div>
+          </div>
+        </div>
+
+        {/* Email Notification Preferences (Resend) */}
+        <div className="bg-white p-5 border border-slate-200/90 space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div className="flex items-center gap-2">
+              <Mail className="w-4 h-4 text-[#073F35]" />
+              <h3 className="text-sm font-semibold text-slate-900">
+                Email Notification Preferences
+              </h3>
+            </div>
+            <span className="text-[11px] font-mono text-[#28B99B] font-semibold">
+              Powered by Resend
+            </span>
+          </div>
+
+          <div className="divide-y divide-slate-100 text-xs">
+            {[
+              {
+                label: 'Order Confirmations',
+                desc: 'Send clean INR order confirmation emails to verify pending COD and high-risk orders before dispatch.',
+                checked: orderConfirmations,
+                toggle: () => setOrderConfirmations((v) => !v),
+              },
+              {
+                label: 'Stock & Demand Alerts',
+                desc: 'Receive email notifications for low stockouts, reorder triggers, and sudden demand spikes.',
+                checked: stockAndDemandAlerts,
+                toggle: () => setStockAndDemandAlerts((v) => !v),
+              },
+              {
+                label: 'Pricing Alerts',
+                desc: 'Get notified when RL dynamic pricing detects negative margins or profitable price adjustments.',
+                checked: pricingAlerts,
+                toggle: () => setPricingAlerts((v) => !v),
+              },
+            ].map((item) => (
+              <div key={item.label} className="py-3 flex items-center justify-between gap-4">
+                <div>
+                  <p className="font-semibold text-slate-900">{item.label}</p>
+                  <p className="text-slate-500 text-[11px] mt-0.5">{item.desc}</p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={item.checked}
+                  onClick={item.toggle}
+                  className={`w-10 h-5 p-0.5 transition-colors shrink-0 cursor-pointer border ${
+                    item.checked
+                      ? 'bg-[#073F35] border-[#073F35]'
+                      : 'bg-slate-200 border-slate-300'
+                  }`}
+                >
+                  <span
+                    className={`block w-3.5 h-3.5 bg-white transition-transform ${
+                      item.checked ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center gap-2.5">
+            <input
+              type="email"
+              value={testEmailAddress}
+              onChange={(e) => setTestEmailAddress(e.target.value)}
+              placeholder="Enter recipient email for test notification"
+              className="flex-1 px-3 py-1.5 text-xs border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-[#073F35]"
+            />
+            <button
+              type="button"
+              disabled={sendingTestEmail}
+              onClick={handleSendTestNotification}
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 disabled:opacity-60 border border-slate-200 text-xs font-semibold text-slate-800 cursor-pointer whitespace-nowrap"
+            >
+              <Send className="w-3.5 h-3.5 text-[#073F35]" />
+              <span>{sendingTestEmail ? 'Sending...' : 'Send Test Email'}</span>
+            </button>
           </div>
         </div>
 

@@ -75,3 +75,46 @@ export async function apiFetch<T = unknown>(
 
   return data as T;
 }
+
+export interface OrderEmailItemInput {
+  name: string;
+  sku?: string;
+  quantity: number;
+  price: number;
+}
+
+export interface SendOrderConfirmationEmailPayload {
+  to: string;
+  customerName: string;
+  orderId: string;
+  totalAmount: number;
+  items?: OrderEmailItemInput[];
+}
+
+export interface SendEmailNotificationPayload {
+  to: string;
+  subject: string;
+  heading: string;
+  message: string;
+  actionLabel?: string;
+  actionUrl?: string;
+}
+
+export async function sendOrderConfirmationEmail(
+  payload: SendOrderConfirmationEmailPayload
+): Promise<{ ok: boolean; id: string; orderId: string }> {
+  return apiFetch<{ ok: boolean; id: string; orderId: string }>('/api/orders/confirm-email', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function sendEmailNotification(
+  payload: SendEmailNotificationPayload
+): Promise<{ ok: boolean; id: string }> {
+  return apiFetch<{ ok: boolean; id: string }>('/api/notifications/send-email', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+

@@ -632,7 +632,7 @@ export const DashboardView: React.FC = () => {
                   </h4>
                   <p className="text-xs text-slate-600 mt-0.5">
                     {pendingHighRiskOrders.length > 0
-                      ? 'High-risk COD shipments awaiting OTP verification.'
+                      ? 'High-risk COD shipments awaiting email confirmation.'
                       : 'No unverified high-risk COD orders in queue.'}
                   </p>
                 </div>

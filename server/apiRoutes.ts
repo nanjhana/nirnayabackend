@@ -30,6 +30,12 @@ import {
   computeSellerAnalytics,
 } from './db.ts';
 import { analyzeCsvNumericColumns, resolveImputedNumeric } from './mlEngine.ts';
+import {
+  isValidEmail,
+  sendOrderConfirmationEmail,
+  sendNotificationEmail,
+  type OrderEmailItem,
+} from './emailService.ts';
 import type { DateRange, SalesChannel, OrderStatus } from '../src/types/index.ts';
 
 const router = Router();
@@ -218,7 +224,7 @@ router.patch('/seller/profile', async (req: AuthenticatedRequest, res: Response)
       maxDiscount: Number(body.guardrails.maxDiscount ?? 25),
       minMarginFloor: Number(body.guardrails.minMarginFloor ?? 15),
       maxAutoPOSpend: Number(body.guardrails.maxAutoPOSpend ?? 50000),
-      whatsappAlerts: Boolean(body.guardrails.whatsappAlerts ?? true),
+      emailAlerts: Boolean(body.guardrails.emailAlerts ?? body.guardrails.whatsappAlerts ?? true),
       dailyEmailDigest: Boolean(body.guardrails.dailyEmailDigest ?? true),
       lowStockGuardrail: Boolean(body.guardrails.lowStockGuardrail ?? true),
     };
@@ -231,6 +237,13 @@ router.patch('/seller/profile', async (req: AuthenticatedRequest, res: Response)
       crossChannelAnalytics: Boolean(body.privacySettings.crossChannelAnalytics ?? true),
       deduplicateRecommendations: Boolean(body.privacySettings.deduplicateRecommendations ?? true),
       maxRecommendationsPerBucket: Math.max(1, Math.min(4, Number.isFinite(rawCap) ? Math.round(rawCap) : 3)),
+    };
+  }
+  if (body.emailPreferences && typeof body.emailPreferences === 'object') {
+    sanitizedUpdates.emailPreferences = {
+      orderConfirmations: Boolean(body.emailPreferences.orderConfirmations ?? true),
+      stockAndDemandAlerts: Boolean(body.emailPreferences.stockAndDemandAlerts ?? true),
+      pricingAlerts: Boolean(body.emailPreferences.pricingAlerts ?? true),
     };
   }
 
@@ -319,7 +332,7 @@ router.patch('/orders/:orderId', async (req: AuthenticatedRequest, res: Response
   const { status, returnReason } = req.body as { status?: OrderStatus; returnReason?: string };
   const allowedStatuses: OrderStatus[] = [
     'Pending Verification',
-    'Verified via WhatsApp OTP',
+    'Verified via Email',
     'Ready to Pack',
     'Dispatched',
     'Delivered',
@@ -346,6 +359,155 @@ router.delete('/orders/:orderId', async (req: AuthenticatedRequest, res: Respons
     return;
   }
   res.json({ ok: true });
+});
+
+// --- Email Confirmation & Notification Routes (Resend HTTP API, Seller-Isolated) ---
+
+router.post('/orders/confirm-email', async (req: AuthenticatedRequest, res: Response) => {
+  const sellerId = req.sellerId!;
+  const body = (req.body || {}) as {
+    to?: string;
+    email?: string;
+    customerName?: string;
+    orderId?: string;
+    totalAmount?: number;
+    items?: Array<{ name?: string; sku?: string; quantity?: number; price?: number }>;
+  };
+
+  const to = String(body.to ?? body.email ?? '').trim();
+  const orderId = typeof body.orderId === 'string' ? body.orderId.trim() : '';
+
+  if (!isValidEmail(to)) {
+    res.status(400).json({ code: 'INVALID_EMAIL', error: 'Please provide a valid recipient email address.' });
+    return;
+  }
+
+  if (!orderId || orderId.length > 100) {
+    res.status(400).json({ code: 'INVALID_INPUT', error: 'A valid orderId is required.' });
+    return;
+  }
+
+  const parsedTotal = Number(body.totalAmount);
+  if (!Number.isFinite(parsedTotal) || parsedTotal < 0 || parsedTotal > 100_000_000) {
+    res.status(400).json({ code: 'INVALID_INPUT', error: 'totalAmount must be a valid non-negative number.' });
+    return;
+  }
+
+  // Scope lookup strictly to the authenticated seller's orders
+  const sellerOrder = getSellerOrders(sellerId).find(
+    (o) => o.orderId.toLowerCase() === orderId.toLowerCase()
+  );
+
+  const customerName =
+    typeof body.customerName === 'string' && body.customerName.trim()
+      ? body.customerName.trim().slice(0, 120)
+      : sellerOrder?.customerName || 'Valued Customer';
+
+  const items: OrderEmailItem[] = Array.isArray(body.items) && body.items.length > 0
+    ? body.items
+        .filter((it) => it && typeof it.name === 'string' && it.name.trim())
+        .slice(0, 25)
+        .map((it) => ({
+          name: String(it.name).trim().slice(0, 160),
+          sku: typeof it.sku === 'string' ? it.sku.trim().slice(0, 60) : undefined,
+          quantity: Math.max(1, Math.min(10000, Math.round(Number(it.quantity) || 1))),
+          price: Number.isFinite(Number(it.price)) && Number(it.price) >= 0 ? Number(it.price) : 0,
+        }))
+    : sellerOrder
+    ? [
+        {
+          name: sellerOrder.productName,
+          sku: sellerOrder.sku,
+          quantity: sellerOrder.quantity,
+          price: sellerOrder.quantity > 0 ? sellerOrder.amount / sellerOrder.quantity : sellerOrder.amount,
+        },
+      ]
+    : [];
+
+  const result = await sendOrderConfirmationEmail({
+    to,
+    customerName,
+    orderId: sellerOrder?.orderId || orderId,
+    totalAmount: parsedTotal,
+    items,
+  });
+
+  if (!result.ok) {
+    console.warn(`[email] Order confirmation failed for ${orderId} (${result.code}): ${result.error}`);
+    res.status(result.status).json({ ok: false, code: result.code, error: result.error });
+    return;
+  }
+
+  let updatedOrder = sellerOrder || null;
+  if (sellerOrder && sellerOrder.status === 'Pending Verification') {
+    updatedOrder = await updateSellerOrder(sellerId, sellerOrder.orderId, {
+      status: 'Verified via Email',
+    });
+  }
+
+  console.info(`[email] Order confirmation sent for ${orderId} to ${to} (id=${result.id})`);
+  res.json({
+    ok: true,
+    id: result.id,
+    orderId: sellerOrder?.orderId || orderId,
+    order: updatedOrder,
+  });
+});
+
+router.post('/notifications/send-email', async (req: AuthenticatedRequest, res: Response) => {
+  const sellerId = req.sellerId!;
+  const body = (req.body || {}) as {
+    to?: string;
+    email?: string;
+    subject?: string;
+    heading?: string;
+    message?: string;
+    actionLabel?: string;
+    actionUrl?: string;
+  };
+
+  const to = String(body.to ?? body.email ?? '').trim();
+  const subject = typeof body.subject === 'string' ? body.subject.trim() : '';
+  const heading = typeof body.heading === 'string' ? body.heading.trim() : '';
+  const message = typeof body.message === 'string' ? body.message.trim() : '';
+  const actionLabel = typeof body.actionLabel === 'string' ? body.actionLabel.trim().slice(0, 60) : undefined;
+  const actionUrl = typeof body.actionUrl === 'string' ? body.actionUrl.trim().slice(0, 500) : undefined;
+
+  if (!isValidEmail(to)) {
+    res.status(400).json({ code: 'INVALID_EMAIL', error: 'Please provide a valid recipient email address.' });
+    return;
+  }
+
+  if (!subject || subject.length > 180) {
+    res.status(400).json({ code: 'INVALID_INPUT', error: 'A subject line (up to 180 chars) is required.' });
+    return;
+  }
+
+  if (!message || message.length > 4000) {
+    res.status(400).json({ code: 'INVALID_INPUT', error: 'A notification message (up to 4000 chars) is required.' });
+    return;
+  }
+
+  const result = await sendNotificationEmail({
+    to,
+    subject,
+    heading: heading || subject,
+    message,
+    actionLabel,
+    actionUrl,
+  });
+
+  if (!result.ok) {
+    console.warn(`[email] Notification failed for seller=${sellerId} (${result.code}): ${result.error}`);
+    res.status(result.status).json({ ok: false, code: result.code, error: result.error });
+    return;
+  }
+
+  console.info(`[email] Notification sent for seller=${sellerId} to ${to} (id=${result.id})`);
+  res.json({
+    ok: true,
+    id: result.id,
+  });
 });
 
 // --- Action Items Routes (Seller-Isolated) ---

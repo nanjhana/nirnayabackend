@@ -245,7 +245,7 @@ export interface Translations {
     maxDiscountLimit: string;
     minMarginFloor: string;
     maxAutoPO: string;
-    whatsappAlerts: string;
+    emailAlerts: string;
     dailyDigest: string;
     downloadReportBtn: string;
     saveChangesBtn: string;
@@ -424,7 +424,7 @@ export const translations: Record<Language, Translations> = {
       riskHigh: 'High Risk (Verify before shipping)',
       rtoCostWarning: 'You spent ₹21,600 on reverse shipping this month.',
       codVsPrepaid: 'Cash on Delivery (COD) has 3.8x higher RTO risk than Prepaid orders.',
-      verifyOrderBtn: 'Send WhatsApp Confirmation',
+      verifyOrderBtn: 'Send Email Confirmation',
     },
     reasonsView: {
       title: 'Why Are Returns Happening?',
@@ -519,7 +519,7 @@ export const translations: Record<Language, Translations> = {
       storeName: 'Store Name',
       ownerName: 'Owner / Operator Name',
       email: 'Email Address',
-      phone: 'WhatsApp / Phone Number',
+      phone: 'Phone Number',
       gstin: 'GSTIN Number',
       hubLocation: 'Primary Fulfillment Hub',
       guardrailsTitle: 'Operational Safety Guardrails',
@@ -527,7 +527,7 @@ export const translations: Record<Language, Translations> = {
       maxDiscountLimit: 'Max Allowable Discount Limit (%)',
       minMarginFloor: 'Minimum Net Profit Margin Floor (%)',
       maxAutoPO: 'Maximum Single PO Spend Cap (₹)',
-      whatsappAlerts: 'WhatsApp Anomaly Alerts',
+      emailAlerts: 'Email Anomaly Alerts',
       dailyDigest: 'Daily Morning Business Digest',
       downloadReportBtn: 'Download Summary Report',
       saveChangesBtn: 'Save Settings',
@@ -704,7 +704,7 @@ export const translations: Record<Language, Translations> = {
       riskHigh: 'अधिक जोखिम (भेजने से पहले पुष्टि करें)',
       rtoCostWarning: 'इस महीने आपने रिवर्स शिपिंग में ₹२१,६०० गंवाए हैं।',
       codVsPrepaid: 'कैश ऑन डिलीवरी (COD) में ऑनलाइन पेमेंट से ३.८ गुना ज्यादा RTO होता है।',
-      verifyOrderBtn: 'WhatsApp पर आर्डर पुष्टि मांगें',
+      verifyOrderBtn: 'ईमेल द्वारा आर्डर पुष्टि भेजें',
     },
     reasonsView: {
       title: 'सामान वापस क्यों आ रहा है?',
@@ -799,7 +799,7 @@ export const translations: Record<Language, Translations> = {
       storeName: 'दुकान / ब्रांड का नाम',
       ownerName: 'दुकानदार का नाम',
       email: 'ईमेल पता',
-      phone: 'WhatsApp / मोबाइल नंबर',
+      phone: 'मोबाइल नंबर',
       gstin: 'GSTIN नंबर',
       hubLocation: 'मुख्य गोदाम / हब स्थान',
       guardrailsTitle: 'व्यापार सुरक्षा सीमाएं (Guardrails)',
@@ -807,7 +807,7 @@ export const translations: Record<Language, Translations> = {
       maxDiscountLimit: 'अधिकतम छूट सीमा (%)',
       minMarginFloor: 'न्यूनतम शुद्ध मुनाफा सीमा (%)',
       maxAutoPO: 'एक बार में अधिकतम खरीद सीमा (₹)',
-      whatsappAlerts: 'WhatsApp पर खतरे की सूचना',
+      emailAlerts: 'ईमेल पर खतरे की सूचना',
       dailyDigest: 'रोज सुबह व्यापार का सारांश',
       downloadReportBtn: 'सारांश रिपोर्ट डाउनलोड करें',
       saveChangesBtn: 'सेटिंग्स सुरक्षित करें',
@@ -984,7 +984,7 @@ export const translations: Record<Language, Translations> = {
       riskHigh: 'ಹೆಚ್ಚಿನ ಅಪಾಯ (ಕಳುಹಿಸುವ ಮೊದಲು ಖಚಿತಪಡಿಸಿ)',
       rtoCostWarning: 'ಈ ತಿಂಗಳು ನೀವು ರಿವರ್ಸ್ ಕೊರಿಯರ್‌ನಲ್ಲಿ ₹೨೧,೬೦೦ ಕಳೆದುಕೊಂಡಿದ್ದೀರಿ.',
       codVsPrepaid: 'ಕ್ಯಾಶ್ ಆನ್ ಡೆಲಿವರಿಯಲ್ಲಿ (COD) ಆನ್‌ಲೈನ್ ಪಾವತಿಗಿಂತ ೩.೮ ಪಟ್ಟು ಹೆಚ್ಚು RTO ಅಪಾಯವಿದೆ.',
-      verifyOrderBtn: 'WhatsApp ಮೂಲಕ ಆರ್ಡರ್ ದೃಢೀಕರಣ ಕೇಳಿ',
+      verifyOrderBtn: 'ಇಮೇಲ್ ಮೂಲಕ ಆರ್ಡರ್ ದೃಢೀಕರಣ ಕಳುಹಿಸಿ',
     },
     reasonsView: {
       title: 'ಸಾಮಾನು ವಾಪಸ್ ಏಕೆ ಬರುತ್ತಿದೆ?',
@@ -1079,7 +1079,7 @@ export const translations: Record<Language, Translations> = {
       storeName: 'ಅಂಗಡಿ / ಬ್ರ್ಯಾಂಡ್ ಹೆಸರು',
       ownerName: 'ಮಾಲೀಕರ ಹೆಸರು',
       email: 'ಇಮೇಲ್ ವಿಳಾಸ',
-      phone: 'WhatsApp / ಮೊಬೈಲ್ ಸಂಖ್ಯೆ',
+      phone: 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆ',
       gstin: 'GSTIN ಸಂಖ್ಯೆ',
       hubLocation: 'ಮುಖ್ಯ ಗೋದಾಮು / ಹಬ್ ಸ್ಥಳ',
       guardrailsTitle: 'ವ್ಯಾಪಾರ ಸುರಕ್ಷತಾ ಮಿತಿಗಳು (Guardrails)',
@@ -1087,7 +1087,7 @@ export const translations: Record<Language, Translations> = {
       maxDiscountLimit: 'ಗರಿಷ್ಠ ರಿಯಾಯಿತಿ ಮಿತಿ (%)',
       minMarginFloor: 'ಕನಿಷ್ಠ ನಿವ್ವಳ ಲಾಭ ಮಿತಿ (%)',
       maxAutoPO: 'ಏಕಕಾಲೀನ ಖರೀದಿ ಮಿತಿ (₹)',
-      whatsappAlerts: 'WhatsApp ನಲ್ಲಿ ಅಪಾಯದ ಎಚ್ಚರಿಕೆ',
+      emailAlerts: 'ಇಮೇಲ್ ಮೂಲಕ ಅಪಾಯದ ಎಚ್ಚರಿಕೆ',
       dailyDigest: 'ಪ್ರತಿದಿನ ಬೆಳಗ್ಗೆ ವ್ಯಾಪಾರದ ಸಾರಾಂಶ',
       downloadReportBtn: 'ಸಾರಾಂಶ ವರದಿ ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ',
       saveChangesBtn: 'ಸೆಟ್ಟಿಂಗ್ಸ್ ಉಳಿಸಿ',
