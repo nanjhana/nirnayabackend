@@ -2,11 +2,9 @@
 <img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
 </div>
 
-# Run and deploy your AI Studio app
+# Run and deploy your website on Render
 
-This contains everything you need to run your app locally.
-
-View your app in AI Studio: https://ai.studio/apps/478c18d8-5a2d-40c4-8c37-bf56d95f22f7
+View your app online: https://nirnayabackend-bqln.onrender.com/
 
 ## Run Locally
 
