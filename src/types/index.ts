@@ -161,6 +161,14 @@ export interface ActionItem {
   dateAdded: string;
 }
 
+export interface PrivacySettings {
+  behavioralTracking: boolean;
+  locationPersonalization: boolean;
+  crossChannelAnalytics: boolean;
+  deduplicateRecommendations: boolean;
+  maxRecommendationsPerBucket: number;
+}
+
 export interface UserProfile {
   id?: string;
   name: string;
@@ -179,6 +187,7 @@ export interface UserProfile {
     dailyEmailDigest: boolean;
     lowStockGuardrail: boolean;
   };
+  privacySettings?: PrivacySettings;
 }
 
 export interface ToastNotification {
@@ -203,6 +212,22 @@ export interface ReturnReasonSummary {
   count: number;
   impactRupees: number;
   action: string;
+}
+
+export interface OmnichannelDimensionMetric {
+  label: string;
+  orders: number;
+  revenue: number;
+  profitMargin: number;
+  returnRate: number;
+}
+
+export interface OmnichannelDimensions {
+  customer: OmnichannelDimensionMetric[];
+  product: OmnichannelDimensionMetric[];
+  location: OmnichannelDimensionMetric[];
+  time: OmnichannelDimensionMetric[];
+  channel: OmnichannelDimensionMetric[];
 }
 
 export interface AnalyticsSummary {
@@ -232,6 +257,7 @@ export interface AnalyticsSummary {
     color: string;
   }[];
   returnReasons: ReturnReasonSummary[];
+  omnichannelDimensions?: OmnichannelDimensions;
   mlInsights?: MlAnalyticsInsights;
 }
 

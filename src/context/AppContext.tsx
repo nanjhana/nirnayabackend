@@ -39,6 +39,13 @@ const initialUserProfile: UserProfile = {
     dailyEmailDigest: true,
     lowStockGuardrail: true,
   },
+  privacySettings: {
+    behavioralTracking: true,
+    locationPersonalization: true,
+    crossChannelAnalytics: true,
+    deduplicateRecommendations: true,
+    maxRecommendationsPerBucket: 3,
+  },
 };
 
 const emptyAnalytics: AnalyticsSummary = {

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
-import { FileText, Download, Check, Building, ShieldAlert } from 'lucide-react';
+import { FileText, Download, Check, Building, ShieldAlert, ShieldCheck, Info } from 'lucide-react';
 
 function csvEscape(val: string | number): string {
   const s = String(val ?? '');
@@ -30,6 +30,21 @@ export const ReportsSettingsView: React.FC = () => {
   const [phone, setPhone] = useState(user.phone);
   const [gstin, setGstin] = useState(user.gstin);
   const [hubLocation, setHubLocation] = useState(user.hubLocation);
+  const [behavioralTracking, setBehavioralTracking] = useState(
+    user.privacySettings?.behavioralTracking ?? true
+  );
+  const [locationPersonalization, setLocationPersonalization] = useState(
+    user.privacySettings?.locationPersonalization ?? true
+  );
+  const [crossChannelAnalytics, setCrossChannelAnalytics] = useState(
+    user.privacySettings?.crossChannelAnalytics ?? true
+  );
+  const [deduplicateRecommendations, setDeduplicateRecommendations] = useState(
+    user.privacySettings?.deduplicateRecommendations ?? true
+  );
+  const [maxRecommendationsPerBucket, setMaxRecommendationsPerBucket] = useState(
+    user.privacySettings?.maxRecommendationsPerBucket ?? 3
+  );
   const [saving, setSaving] = useState(false);
 
   // Sync local form fields whenever active seller changes
@@ -40,6 +55,11 @@ export const ReportsSettingsView: React.FC = () => {
     setPhone(user.phone);
     setGstin(user.gstin);
     setHubLocation(user.hubLocation);
+    setBehavioralTracking(user.privacySettings?.behavioralTracking ?? true);
+    setLocationPersonalization(user.privacySettings?.locationPersonalization ?? true);
+    setCrossChannelAnalytics(user.privacySettings?.crossChannelAnalytics ?? true);
+    setDeduplicateRecommendations(user.privacySettings?.deduplicateRecommendations ?? true);
+    setMaxRecommendationsPerBucket(user.privacySettings?.maxRecommendationsPerBucket ?? 3);
   }, [user]);
 
   const handleSave = async (e: React.FormEvent) => {
@@ -53,6 +73,13 @@ export const ReportsSettingsView: React.FC = () => {
         phone,
         gstin,
         hubLocation,
+        privacySettings: {
+          behavioralTracking,
+          locationPersonalization,
+          crossChannelAnalytics,
+          deduplicateRecommendations,
+          maxRecommendationsPerBucket,
+        },
       });
       triggerConfetti();
       addToast(t.reportsSettings.saveSuccess, 'success');
@@ -323,6 +350,101 @@ Generated dynamically from live seller records.`;
                 onChange={(e) => setHubLocation(e.target.value)}
                 className="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-200 focus:outline-none focus:border-[#073F35] text-slate-900 bg-white"
               />
+            </div>
+          </div>
+        </div>
+
+        {/* Privacy Consent & Information-Quality Guardrails (Grewal et al., 2017 & Yin et al., 2025) */}
+        <div className="bg-white p-5 border border-slate-200/90 space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-[#28B99B]" />
+              <h3 className="text-sm font-semibold text-slate-900">
+                Privacy Consent &amp; Information-Quality Guardrails
+              </h3>
+            </div>
+            <span className="text-[11px] font-mono text-[#073F35] font-semibold">
+              {behavioralTracking || locationPersonalization ? 'Personalized' : 'Privacy-Safe'}
+            </span>
+          </div>
+
+          <div className="p-3 bg-[#F8F7F2] border border-slate-200/80 flex items-start gap-2.5 text-xs text-slate-600">
+            <Info className="w-4 h-4 text-[#073F35] shrink-0 mt-0.5" />
+            <p className="leading-relaxed">
+              <strong className="text-slate-900">Transparent Data Notice:</strong> Nirnaya only uses your
+              store&apos;s own order SKUs, channel, pricing, and pincode prefixes to compute forecasts, RL pricing,
+              and recommendations. We never access private chats, cross-site browsing history, or share data across sellers.
+            </p>
+          </div>
+
+          <div className="divide-y divide-slate-100 text-xs">
+            {[
+              {
+                label: 'Behavioral Pattern Personalization',
+                desc: 'Match recommendation buckets using your store purchase & price-tier history.',
+                checked: behavioralTracking,
+                toggle: () => setBehavioralTracking((v) => !v),
+              },
+              {
+                label: 'Location & Hub Personalization',
+                desc: 'Use fulfillment hub and pincode cluster context for regional trend insights.',
+                checked: locationPersonalization,
+                toggle: () => setLocationPersonalization((v) => !v),
+              },
+              {
+                label: 'Omnichannel Cross-Channel Analytics',
+                desc: 'Aggregate Amazon, Flipkart, Meesho, and Direct performance across 5 dimensions.',
+                checked: crossChannelAnalytics,
+                toggle: () => setCrossChannelAnalytics((v) => !v),
+              },
+              {
+                label: 'Deduplicate Repetitive Recommendations',
+                desc: 'Information-quality guardrail to prevent repetitive items and information cocoons.',
+                checked: deduplicateRecommendations,
+                toggle: () => setDeduplicateRecommendations((v) => !v),
+              },
+            ].map((item) => (
+              <div key={item.label} className="py-3 flex items-center justify-between gap-4">
+                <div>
+                  <p className="font-semibold text-slate-900">{item.label}</p>
+                  <p className="text-slate-500 text-[11px] mt-0.5">{item.desc}</p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={item.checked}
+                  onClick={item.toggle}
+                  className={`w-10 h-5 p-0.5 transition-colors shrink-0 cursor-pointer border ${
+                    item.checked
+                      ? 'bg-[#073F35] border-[#073F35]'
+                      : 'bg-slate-200 border-slate-300'
+                  }`}
+                >
+                  <span
+                    className={`block w-3.5 h-3.5 bg-white transition-transform ${
+                      item.checked ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+            ))}
+
+            <div className="py-3 flex items-center justify-between gap-4">
+              <div>
+                <p className="font-semibold text-slate-900">Max Recommendations Per Bucket</p>
+                <p className="text-slate-500 text-[11px] mt-0.5">
+                  Cap visible suggestions in Relevant, Inspiring &amp; Insightful sections to reduce overload.
+                </p>
+              </div>
+              <select
+                value={maxRecommendationsPerBucket}
+                onChange={(e) => setMaxRecommendationsPerBucket(Number(e.target.value))}
+                className="bg-slate-50 border border-slate-200 px-3 py-1.5 text-xs font-mono font-semibold text-slate-900 focus:outline-none focus:border-[#073F35]"
+              >
+                <option value={2}>2 items max</option>
+                <option value={3}>3 items max</option>
+                <option value={4}>4 items max</option>
+              </select>
             </div>
           </div>
         </div>

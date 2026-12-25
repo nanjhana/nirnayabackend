@@ -2,6 +2,10 @@ import React, { useState, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import { Product } from '../types';
 import {
+  getPersonalizedRecommendations,
+  productToCatalogProduct,
+} from '../services/recommendations';
+import {
   Rocket,
   ShieldCheck,
   TrendingDown,
@@ -13,6 +17,11 @@ import {
   Trash2,
   X,
   Package,
+  Sparkles,
+  Compass,
+  Lightbulb,
+  Target,
+  Shield,
 } from 'lucide-react';
 
 interface ProductFormState {
@@ -42,6 +51,7 @@ const emptyForm: ProductFormState = {
 export const ProductLifecycleView: React.FC = () => {
   const {
     products,
+    user,
     language,
     t,
     setCurrentTab,
@@ -56,6 +66,7 @@ export const ProductLifecycleView: React.FC = () => {
     'all' | 'growing' | 'stable' | 'declining' | 'dead'
   >('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [anchorSku, setAnchorSku] = useState('');
   const [modalMode, setModalMode] = useState<'create' | 'edit' | null>(null);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [form, setForm] = useState<ProductFormState>(emptyForm);
@@ -87,6 +98,21 @@ export const ProductLifecycleView: React.FC = () => {
       return true;
     });
   }, [products, selectedStage, searchQuery]);
+
+  const recommendationAnchor = useMemo(
+    () => products.find((p) => p.sku === anchorSku) || products[0],
+    [products, anchorSku]
+  );
+
+  const recommendations = useMemo(() => {
+    if (!recommendationAnchor || products.length < 2) return null;
+    const catalog = products.map(productToCatalogProduct);
+    const anchor = productToCatalogProduct(recommendationAnchor);
+    return getPersonalizedRecommendations(catalog, anchor, {
+      privacySettings: user.privacySettings,
+      hubLocation: user.hubLocation,
+    });
+  }, [products, recommendationAnchor, user.privacySettings, user.hubLocation]);
 
   const openCreateModal = () => {
     setEditingProduct(null);
@@ -266,6 +292,147 @@ export const ProductLifecycleView: React.FC = () => {
         </button>
       </div>
 
+      {/* Product Recommendation Module: Relevance + Inspiration + Insight (Yin et al., 2025) */}
+      {recommendations && recommendationAnchor && (
+        <div className="bg-white border border-slate-200/90 p-5 space-y-4">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+            <div>
+              <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+                <Sparkles className="w-4 h-4 text-[#28B99B]" />
+                <span>Product Recommendations (Relevance · Inspiration · Insight)</span>
+              </div>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Vertical comparisons with deduplicated, capped assortments to avoid information overload
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <select
+                value={recommendationAnchor.sku}
+                onChange={(e) => setAnchorSku(e.target.value)}
+                className="bg-slate-50 border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:outline-none focus:border-[#073F35]"
+              >
+                {products.map((p) => (
+                  <option key={p.sku} value={p.sku}>
+                    Anchor: {p.sku} — {p.name}
+                  </option>
+                ))}
+              </select>
+
+              <button
+                type="button"
+                onClick={() => setCurrentTab('settings')}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-[#F8F7F2] hover:bg-slate-100 border border-slate-200 text-[11px] font-semibold text-[#073F35] cursor-pointer"
+                title="Adjust privacy consent and information quality cap"
+              >
+                <Shield className="w-3 h-3 text-[#28B99B]" />
+                <span>
+                  {recommendations.qualityMetrics.privacyMode === 'privacy-safe'
+                    ? 'Privacy-Safe Mode'
+                    : 'Consent Active'}{' '}
+                  · Cap {recommendations.qualityMetrics.cappedPerBucket} · Diversity{' '}
+                  {recommendations.qualityMetrics.diversityScore}%
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {[
+              {
+                key: 'relevant' as const,
+                title: 'Relevant Picks',
+                subtitle: 'Matches current category & price band',
+                icon: Target,
+                items: recommendations.relevant,
+                accent: 'text-[#073F35]',
+                border: 'border-[#073F35]/20',
+              },
+              {
+                key: 'inspiring' as const,
+                title: 'Inspiring Pairings',
+                subtitle: 'Complementary & cross-category ideas',
+                icon: Compass,
+                items: recommendations.inspiring,
+                accent: 'text-[#28B99B]',
+                border: 'border-[#28B99B]/30',
+              },
+              {
+                key: 'insightful' as const,
+                title: 'Insightful Trends',
+                subtitle: 'High-velocity movers in price tier',
+                icon: Lightbulb,
+                items: recommendations.insightful,
+                accent: 'text-[#F18D78]',
+                border: 'border-[#F18D78]/35',
+              },
+            ].map((bucket) => {
+              const Icon = bucket.icon;
+              return (
+                <div key={bucket.key} className={`border ${bucket.border} bg-slate-50/40 p-3.5 flex flex-col gap-3`}>
+                  <div className="flex items-center justify-between border-b border-slate-200/70 pb-2">
+                    <div className="flex items-center gap-1.5">
+                      <Icon className={`w-3.5 h-3.5 ${bucket.accent}`} />
+                      <span className="text-xs font-bold text-slate-900">{bucket.title}</span>
+                    </div>
+                    <span className="text-[10px] font-mono text-slate-400">
+                      {bucket.items.length} shown
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 -mt-1.5">{bucket.subtitle}</p>
+
+                  {bucket.items.length === 0 ? (
+                    <p className="text-[11px] text-slate-400 py-4 text-center">
+                      No unique items available in this bucket.
+                    </p>
+                  ) : (
+                    /* Vertical display orientation for easier product comparison (Grewal et al. 2017) */
+                    <div className="flex flex-col gap-2.5">
+                      {bucket.items.map((item) => (
+                        <div
+                          key={item.id}
+                          className="bg-white border border-slate-200/80 p-3 space-y-1.5"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="text-xs font-semibold text-slate-900 leading-snug">
+                              {item.name}
+                            </span>
+                            <span className="text-[10px] font-mono font-semibold text-[#073F35] shrink-0">
+                              {item.score}%
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-slate-500">{item.reason}</div>
+                          {/* Visual merchandising cue: higher reference price LEFT, sale price RIGHT */}
+                          <div className="flex items-center justify-between pt-1.5 border-t border-slate-100 text-xs tabular-nums">
+                            <span className="text-[10px] font-mono text-slate-400">
+                              {item.sku} · {item.salesVelocity.toFixed(1)}/d
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                              {item.basePrice && item.basePrice > item.price && (
+                                <del className="text-[11px] font-mono text-slate-400">
+                                  ₹{item.basePrice}
+                                </del>
+                              )}
+                              <strong className="font-mono text-[#073F35]">₹{item.price}</strong>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          {recommendations.qualityMetrics.duplicatesRemoved > 0 && (
+            <p className="text-[11px] text-slate-400">
+              Information-quality guardrail removed {recommendations.qualityMetrics.duplicatesRemoved}{' '}
+              duplicate suggestion{recommendations.qualityMetrics.duplicatesRemoved === 1 ? '' : 's'} to prevent repetitive loops.
+            </p>
+          )}
+        </div>
+      )}
+
       {/* Product List / Table Container */}
       <div className="bg-white rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(0,0,0,0.03)] overflow-hidden">
         <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -379,8 +546,15 @@ export const ProductLifecycleView: React.FC = () => {
                       </td>
 
                       <td className="py-3 px-4 align-top text-right font-mono tabular-nums">
-                        <div className="text-slate-900 font-semibold">
-                          ₹{prod.sellingPrice.toLocaleString('en-IN')}
+                        <div className="flex items-center justify-end gap-1.5">
+                          {prod.basePrice > prod.sellingPrice && (
+                            <del className="text-[11px] text-slate-400">
+                              ₹{prod.basePrice.toLocaleString('en-IN')}
+                            </del>
+                          )}
+                          <span className="text-slate-900 font-semibold">
+                            ₹{prod.sellingPrice.toLocaleString('en-IN')}
+                          </span>
                         </div>
                         <div className="text-[10px] text-slate-400">
                           Cost ₹{prod.costPrice.toLocaleString('en-IN')}

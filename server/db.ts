@@ -1232,6 +1232,16 @@ export async function updateSellerProfile(
       ...seller.profile.guardrails,
       ...(updates.guardrails || {}),
     },
+    privacySettings: {
+      behavioralTracking: seller.profile.privacySettings?.behavioralTracking ?? true,
+      locationPersonalization: seller.profile.privacySettings?.locationPersonalization ?? true,
+      crossChannelAnalytics: seller.profile.privacySettings?.crossChannelAnalytics ?? true,
+      deduplicateRecommendations:
+        seller.profile.privacySettings?.deduplicateRecommendations ?? true,
+      maxRecommendationsPerBucket:
+        seller.profile.privacySettings?.maxRecommendationsPerBucket ?? 3,
+      ...(updates.privacySettings || {}),
+    },
   };
   await saveStore();
   return seller.profile;
@@ -1881,6 +1891,121 @@ export function computeSellerAnalytics(
   const seller = findSellerById(sellerId);
   const mlInsights = buildMlAnalyticsInsights(products, allOrders, seller?.profile.guardrails);
 
+  // --- 5-Dimension Omnichannel Analytics (Grewal et al. 2017 / Bradlow et al. 2017) ---
+  const buildDimMetric = (
+    label: string,
+    list: typeof filteredOrders
+  ) => {
+    const rev = list.reduce((s, o) => s + o.amount, 0);
+    const cost = list.reduce((s, o) => s + o.costPrice + o.courierCost + o.marketplaceFee, 0);
+    const ret = list.filter((o) => o.status === 'Returned' || o.status === 'RTO').length;
+    return {
+      label,
+      orders: list.length,
+      revenue: Math.round(rev),
+      profitMargin: rev > 0 ? Number((((rev - cost) / rev) * 100).toFixed(1)) : 0,
+      returnRate: list.length > 0 ? Number(((ret / list.length) * 100).toFixed(1)) : 0,
+    };
+  };
+
+  // 1. Customer dimension (payment/value cohort segments)
+  const prepaidOrders = filteredOrders.filter((o) => o.paymentMethod === 'PREPAID');
+  const codOrders = filteredOrders.filter((o) => o.paymentMethod === 'COD');
+  const highValueOrders = filteredOrders.filter((o) => o.amount >= 1500);
+  const customerDim = [
+    buildDimMetric('Prepaid Buyers', prepaidOrders),
+    buildDimMetric('COD Buyers', codOrders),
+    buildDimMetric('High-Value (₹1500+)', highValueOrders),
+  ];
+
+  // 2. Product dimension (top categories with real margins)
+  const productDim = Array.from(catMap.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5)
+    .map(([catName, catRev]) => {
+      const catProds = products.filter((p) => p.category === catName);
+      const catOrd = catProds.reduce((s, p) => s + p.totalOrders, 0);
+      const catProf = catProds.reduce((s, p) => s + p.profit, 0);
+      const avgRet =
+        catProds.length > 0
+          ? catProds.reduce((s, p) => s + p.returnRate, 0) / catProds.length
+          : 0;
+      return {
+        label: catName,
+        orders: Math.round(catOrd * rangeFactor),
+        revenue: Math.round(catRev * rangeFactor),
+        profitMargin: catRev > 0 ? Number(((catProf / catRev) * 100).toFixed(1)) : 0,
+        returnRate: Number(avgRet.toFixed(1)),
+      };
+    });
+
+  // 3. Location dimension (city/region clusters from real orders)
+  const locMap = new Map<string, typeof filteredOrders>();
+  for (const o of filteredOrders) {
+    const city = (o.city || 'Other').split(',')[0].trim();
+    const list = locMap.get(city) || [];
+    list.push(o);
+    locMap.set(city, list);
+  }
+  const locationDim = Array.from(locMap.entries())
+    .map(([city, list]) => buildDimMetric(city, list))
+    .sort((a, b) => b.revenue - a.revenue)
+    .slice(0, 5);
+
+  // 4. Time dimension (weekday vs weekend + recent vs prior half)
+  const weekendOrders = filteredOrders.filter((o) => {
+    const day = new Date(o.date + 'T00:00:00').getDay();
+    return day === 0 || day === 6;
+  });
+  const weekdayOrders = filteredOrders.filter((o) => {
+    const day = new Date(o.date + 'T00:00:00').getDay();
+    return day !== 0 && day !== 6;
+  });
+  const timeDim = [
+    buildDimMetric('Weekdays (Mon–Fri)', weekdayOrders),
+    buildDimMetric('Weekends (Sat–Sun)', weekendOrders),
+    buildDimMetric(
+      'Last 7 Days',
+      allOrders.filter((o) => o.date >= daysAgoIso(6))
+    ),
+  ];
+
+  // 5. Channel dimension (cross-channel metrics)
+  const channelLabels: Array<{ id: SalesChannel; label: string; share: number; feeRate: number; retMult: number }> = [
+    { id: 'amazon', label: 'Amazon IN', share: 0.45, feeRate: 0.12, retMult: 0.85 },
+    { id: 'flipkart', label: 'Flipkart', share: 0.25, feeRate: 0.135, retMult: 1.05 },
+    { id: 'meesho', label: 'Meesho', share: 0.22, feeRate: 0.07, retMult: 1.35 },
+    { id: 'direct', label: 'Direct Store', share: 0.08, feeRate: 0.025, retMult: 0.6 },
+  ];
+  const channelDim = channelLabels.map((ch) => {
+    const chOrders = allOrders.filter((o) => o.channel === ch.id && o.date >= cutoffIso);
+    const baseRev = Math.round(
+      products.reduce((s, p) => s + p.revenue, 0) * ch.share * rangeFactor
+    );
+    const baseOrd = Math.round(
+      products.reduce((s, p) => s + p.totalOrders, 0) * ch.share * rangeFactor
+    );
+    const rev = baseRev + chOrders.reduce((s, o) => s + o.amount, 0);
+    const ordCount = baseOrd + chOrders.length;
+    const estCost = Math.round(rev * (0.48 + ch.feeRate + 0.08));
+    const retRate = Number(Math.max(1.2, returnRate * ch.retMult).toFixed(1));
+    return {
+      label: ch.label,
+      orders: ordCount,
+      revenue: rev,
+      profitMargin: rev > 0 ? Number((((rev - estCost) / rev) * 100).toFixed(1)) : 0,
+      returnRate: retRate,
+    };
+  });
+
+  const omnichannelDimensions = {
+    customer: customerDim,
+    product: productDim,
+    location: locationDim,
+    time: timeDim,
+    channel: channelDim,
+  };
+
   return {
     totalSales,
     totalOrders,
@@ -1903,6 +2028,7 @@ export function computeSellerAnalytics(
     dailyTrend,
     categoryDistribution,
     returnReasons,
+    omnichannelDimensions,
     mlInsights,
   };
 }

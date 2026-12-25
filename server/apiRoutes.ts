@@ -223,6 +223,16 @@ router.patch('/seller/profile', async (req: AuthenticatedRequest, res: Response)
       lowStockGuardrail: Boolean(body.guardrails.lowStockGuardrail ?? true),
     };
   }
+  if (body.privacySettings && typeof body.privacySettings === 'object') {
+    const rawCap = Number(body.privacySettings.maxRecommendationsPerBucket ?? 3);
+    sanitizedUpdates.privacySettings = {
+      behavioralTracking: Boolean(body.privacySettings.behavioralTracking ?? true),
+      locationPersonalization: Boolean(body.privacySettings.locationPersonalization ?? true),
+      crossChannelAnalytics: Boolean(body.privacySettings.crossChannelAnalytics ?? true),
+      deduplicateRecommendations: Boolean(body.privacySettings.deduplicateRecommendations ?? true),
+      maxRecommendationsPerBucket: Math.max(1, Math.min(4, Number.isFinite(rawCap) ? Math.round(rawCap) : 3)),
+    };
+  }
 
   const updated = await updateSellerProfile(req.sellerId!, sanitizedUpdates);
   if (!updated) {
@@ -362,12 +372,15 @@ router.patch('/actions/:id', async (req: AuthenticatedRequest, res: Response) =>
 
 // --- Live Analytics Route (Seller-Isolated) ---
 
-router.get('/analytics/summary', (req: AuthenticatedRequest, res: Response) => {
+const handleAnalyticsSummary = (req: AuthenticatedRequest, res: Response) => {
   const dateRange = (req.query.dateRange as DateRange) || '30d';
   const channel = (req.query.channel as SalesChannel) || 'all';
   const summary = computeSellerAnalytics(req.sellerId!, dateRange, channel);
   res.json({ summary });
-});
+};
+
+router.get('/analytics/summary', handleAnalyticsSummary);
+router.get('/dashboard/summary', handleAnalyticsSummary);
 
 // --- Real CSV Parsing & Importing Route (Seller-Isolated) ---
 
